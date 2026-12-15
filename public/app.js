@@ -19,7 +19,7 @@ const T = {
     analyseTitle: 'Analyse a contract', sampleTitle: 'Sample contract',
     sampleLead: 'Fictional IT services contract, 4 pages, 15 articles, Swiss law (in French). Saved result, shown instantly, no sign-in needed.',
     useSample: 'See the sample analysis', viewPdf: 'View the PDF', regenSample: 'Regenerate with AI (admin)',
-    uploadTitle: 'Your PDF', uploadLead: 'On request: sign in and ask for access. Up to 10 pages and 5 MB. Do not use a real confidential contract: this is a demo.',
+    uploadTitle: 'Your PDF', uploadLead: 'On request: sign in and ask for access. A contract, or any other document: the AI adapts. Up to 10 pages and 5 MB. Do not use a real confidential document: this is a demo.',
     analyseFile: 'Analyse', working: 'Analysing, this takes 20 to 60 seconds…',
     loginTitle: 'Passwordless sign-in', loginLead: 'To analyse your own PDF, sign in: enter your email and you will receive a 6-digit code.',
     sendCode: 'Get a code', verify: 'Sign in', cancel: 'Cancel',
@@ -47,12 +47,13 @@ const MSG = {
     savedNote: (d) => `Résultat enregistré de l'analyse par l'IA du ${d}. Il est affiché tel quel, sans nouvel appel au modèle.`,
     summary: (v, t) => `${v}/${t} citations vérifiées dans la source`,
     reviewed: (n, t) => `${n}/${t} champs validés`,
-    correct: 'Corriger', page: 'page', viewSource: 'voir la page', notInContract: 'Absent du contrat',
+    correct: 'Corriger', page: 'page', viewSource: 'voir la page', notInContract: 'Absent du contrat', notInDoc: 'Absent du document',
+    docType: 'Type de document :', notContract: "Ce document n'est pas un contrat : l'IA a choisi elle-même les informations les plus utiles pour ce type de document, avec la même vérification des citations.",
     checks: { verified: 'Citation vérifiée', no_quote: 'Pas de source', not_found: 'Citation introuvable', other: (p) => `Trouvée page ${p}` },
     sourcePage: (p) => `Source : page ${p}`, locale: 'fr-CH',
     stepRead: 'Lecture du PDF dans votre navigateur', stepReadDone: (n, c) => `${n} pages, ${c.toLocaleString('fr-CH')} caractères`,
     stepAi: (model) => `Extraction des clauses par l'IA (${model})`,
-    stepAiLive: 'Le modèle lit le contrat et renvoie pour chaque champ une réponse, la page et une citation exacte…',
+    stepAiLive: 'Le modèle identifie le type de document, puis renvoie pour chaque champ une réponse, la page et une citation exacte…',
     stepAiReplay: (d, s) => `Analyse enregistrée du ${d}, rejouée sans nouvel appel au modèle${s ? ` (durée réelle : ${s} s)` : ''}`,
     stepAiDone: (n, s) => `${n} champs extraits${s ? ` en ${s} s` : ''}`,
     stepVerify: 'Vérification des citations dans le document (code, pas IA)',
@@ -74,12 +75,13 @@ const MSG = {
     savedNote: (d) => `Saved result of the AI analysis from ${d}. It is shown as is, without a new call to the model.`,
     summary: (v, t) => `${v}/${t} quotes verified in the source`,
     reviewed: (n, t) => `${n}/${t} fields reviewed`,
-    correct: 'Correct', page: 'page', viewSource: 'view page', notInContract: 'Not in the contract',
+    correct: 'Correct', page: 'page', viewSource: 'view page', notInContract: 'Not in the contract', notInDoc: 'Not in the document',
+    docType: 'Document type:', notContract: 'This document is not a contract: the AI picked the most useful information for this type of document itself, with the same quote check.',
     checks: { verified: 'Quote verified', no_quote: 'No source', not_found: 'Quote not found', other: (p) => `Found on page ${p}` },
     sourcePage: (p) => `Source: page ${p}`, locale: 'en-GB',
     stepRead: 'Reading the PDF in your browser', stepReadDone: (n, c) => `${n} pages, ${c.toLocaleString('en-GB')} characters`,
     stepAi: (model) => `Clause extraction by the AI (${model})`,
-    stepAiLive: 'The model reads the contract and returns, for each field, an answer, the page and an exact quote…',
+    stepAiLive: 'The model identifies the type of document, then returns, for each field, an answer, the page and an exact quote…',
     stepAiReplay: (d, s) => `Saved analysis from ${d}, replayed without a new model call${s ? ` (real duration: ${s} s)` : ''}`,
     stepAiDone: (n, s) => `${n} fields extracted${s ? ` in ${s} s` : ''}`,
     stepVerify: 'Checking the quotes in the document (code, not AI)',
@@ -350,6 +352,13 @@ function renderResults() {
   const when = r.analysed_at ? new Date(r.analysed_at * 1000).toLocaleDateString(m().locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
   $('result-note').textContent = state.saved ? m().savedNote(when) : ''
   show('result-note', state.saved)
+  const notContract = r.is_contract === false
+  $('doc-info').innerHTML = r.document_type
+    ? `<p><b>${m().docType}</b> ${esc(r.document_type)}</p>`
+      + (r.summary ? `<p>${esc(r.summary)}</p>` : '')
+      + (notContract ? `<p class="not-contract">${m().notContract}</p>` : '')
+    : ''
+  show('doc-info', !!r.document_type)
   $('rows').innerHTML = r.fields.map((f, i) => {
     const rev = state.reviews[i] || {}
     const value = rev.status === 'corrected' ? rev.value : f.value
@@ -361,7 +370,7 @@ function renderResults() {
     const anim = state.animate ? ` class="appear" style="animation-delay:${i * 90}ms"` : ''
     return `<tr${anim}>
       <td class="key">${esc(f.key)}<small>${esc(f.label)}</small></td>
-      <td class="value">${value ? esc(value) : `<span class="muted">${m().notInContract}</span>`}</td>
+      <td class="value">${value ? esc(value) : `<span class="muted">${notContract ? m().notInDoc : m().notInContract}</span>`}</td>
       <td class="source">${source}</td>
       <td class="review">${btn('approved', '✓')} ${btn('corrected', '✎')} ${btn('rejected', '✗')}</td>
     </tr>`
@@ -407,6 +416,7 @@ $('export').addEventListener('click', () => {
   const r = state.result
   const out = {
     document: state.name, model: r.model, exported_at: new Date().toISOString(),
+    document_type: r.document_type ?? null, is_contract: r.is_contract ?? true, summary: r.summary ?? null,
     fields: r.fields.map((f, i) => ({
       key: f.key, ai_value: f.value, page: f.page, quote: f.quote, check: f.check,
       review: state.reviews[i]?.status ?? 'pending',

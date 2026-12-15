@@ -83,6 +83,10 @@ table.admin { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .row.end { justify-content: flex-end; margin-top: 12px; }
 button.secondary { background: transparent; color: var(--text); border-color: var(--line); }
 .note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+.doc-info { border-left: 3px solid var(--accent, #4a90d9); padding: 8px 12px; margin: 0 0 14px; font-size: 14px; }
+.doc-info p { margin: 0 0 4px; }
+.doc-info p:last-child { margin: 0; }
+.doc-info .not-contract { color: var(--muted); font-size: 13px; }
 
 /* pipeline replay */
 .pipeline { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }

@@ -53,7 +53,7 @@
         </div>
         <div class="choice">
           <b data-i18n="uploadTitle">Votre PDF</b>
-          <p class="muted" data-i18n="uploadLead">Sur demande : connectez-vous et demandez l'accès. 10 pages et 5 Mo au maximum. N'utilisez pas de contrat confidentiel réel : c'est une démo.</p>
+          <p class="muted" data-i18n="uploadLead">Sur demande : connectez-vous et demandez l'accès. Un contrat, ou un autre document : l'IA s'adapte. 10 pages et 5 Mo au maximum. N'utilisez pas de document confidentiel réel : c'est une démo.</p>
           <div class="row">
             <input type="file" id="file" accept="application/pdf">
             <button id="use-file" data-i18n="analyseFile">Analyser</button>
@@ -103,6 +103,7 @@
       </div>
       <p class="muted" id="doc-name"></p>
       <p class="note hidden" id="result-note"></p>
+      <div class="doc-info hidden" id="doc-info"></div>
       <table class="fields">
         <thead><tr>
           <th data-i18n="colField">Champ</th>
