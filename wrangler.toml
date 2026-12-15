@@ -1,0 +1,14 @@
+name = "contract-demo"
+pages_build_output_dir = "public"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Secrets are set with `wrangler pages secret put NAME --project-name contract-demo`,
+# never in this file: ANTHROPIC_API_KEY, RESEND_API_KEY, AUTH_COOKIE_SECRET, ADMIN_EMAIL.
+[vars]
+AUTH_EMAIL_FROM = "Arthur Van de Velde <login@sunsetatlas.ch>"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "contract-demo"
+database_id = "981f8362-d2ce-4f28-a2af-b31b64da156d"

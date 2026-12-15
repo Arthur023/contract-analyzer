@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analyse de contrats par IA · démo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <div class="brand" data-i18n="brand">Analyse de contrats par IA</div>
+        <div class="by">Arthur Van de Velde · <a href="https://arthurvandevelde.ch">arthurvandevelde.ch</a></div>
+      </div>
+      <div class="top-actions">
+        <button class="link" id="lang-toggle">EN</button>
+        <a class="link hidden" id="admin-link" href="/admin.html">Admin</a>
+        <button class="link hidden" id="logout" data-i18n="logout">Se déconnecter</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1 data-i18n="title">Extraire les clauses clés d'un contrat, avec la source de chaque réponse</h1>
+      <p data-i18n="lead">L'IA lit le contrat et propose les informations clés. Chaque réponse est reliée au passage exact du document, vérifié automatiquement. Une personne valide ou corrige ensuite chaque résultat.</p>
+      <ol class="steps">
+        <li><b data-i18n="s1t">Lecture</b><span data-i18n="s1">Le texte du PDF est extrait dans votre navigateur, page par page.</span></li>
+        <li><b data-i18n="s2t">Extraction</b><span data-i18n="s2">Un LLM renvoie pour chaque champ une réponse, la page et une citation exacte.</span></li>
+        <li><b data-i18n="s3t">Vérification</b><span data-i18n="s3">Le code vérifie que chaque citation existe vraiment à la page indiquée.</span></li>
+        <li><b data-i18n="s4t">Validation humaine</b><span data-i18n="s4">Vous approuvez, corrigez ou rejetez chaque champ, puis exportez le résultat.</span></li>
+      </ol>
+    </section>
+
+    <!-- Sign in -->
+    <section class="card hidden" id="login">
+      <h2 data-i18n="loginTitle">Connexion sans mot de passe</h2>
+      <p class="muted" data-i18n="loginLead">Entrez votre e-mail, vous recevrez un code à 6 chiffres. La première analyse est offerte.</p>
+      <form id="email-form" class="row">
+        <input type="email" id="email" required placeholder="nom@exemple.ch" autocomplete="email">
+        <button type="submit" data-i18n="sendCode">Recevoir un code</button>
+      </form>
+      <form id="code-form" class="row hidden">
+        <input type="text" id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code">
+        <button type="submit" data-i18n="verify">Se connecter</button>
+      </form>
+      <p class="msg" id="login-msg"></p>
+    </section>
+
+    <!-- Analyse -->
+    <section class="card hidden" id="app">
+      <div class="row space">
+        <h2 data-i18n="analyseTitle">Analyser un contrat</h2>
+        <span class="pill" id="quota"></span>
+      </div>
+      <div class="choices">
+        <div class="choice">
+          <b data-i18n="sampleTitle">Contrat d'exemple</b>
+          <p class="muted" data-i18n="sampleLead">Contrat de prestations informatiques fictif, 4 pages, 15 articles, droit suisse.</p>
+          <div class="row">
+            <button id="use-sample" data-i18n="useSample">Analyser l'exemple</button>
+            <a class="link" href="/samples/contrat-prestation.pdf" target="_blank" data-i18n="viewPdf">Voir le PDF</a>
+          </div>
+        </div>
+        <div class="choice">
+          <b data-i18n="uploadTitle">Votre PDF</b>
+          <p class="muted" data-i18n="uploadLead">10 pages et 5 Mo au maximum. N'utilisez pas de contrat confidentiel réel : c'est une démo.</p>
+          <div class="row">
+            <input type="file" id="file" accept="application/pdf">
+            <button id="use-file" data-i18n="analyseFile">Analyser</button>
+          </div>
+        </div>
+      </div>
+      <p class="msg" id="app-msg"></p>
+      <div class="hidden progress" id="progress"><span class="spinner"></span><span data-i18n="working">Analyse en cours, cela prend 20 à 60 secondes…</span></div>
+    </section>
+
+    <!-- Results -->
+    <section class="card hidden" id="results">
+      <div class="row space">
+        <h2 data-i18n="resultsTitle">Résultats</h2>
+        <span class="pill" id="summary"></span>
+      </div>
+      <p class="muted" id="doc-name"></p>
+      <table class="fields">
+        <thead><tr>
+          <th data-i18n="colField">Champ</th>
+          <th data-i18n="colValue">Réponse proposée</th>
+          <th data-i18n="colSource">Source dans le document</th>
+          <th data-i18n="colReview">Validation</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="row space footer-row">
+        <span class="muted" id="review-count"></span>
+        <button id="export" data-i18n="export">Exporter (JSON)</button>
+      </div>
+    </section>
+
+    <!-- Source viewer -->
+    <section class="card hidden" id="viewer">
+      <div class="row space">
+        <h2 id="viewer-title"></h2>
+        <button class="link" id="viewer-close" data-i18n="close">Fermer</button>
+      </div>
+      <pre id="viewer-text"></pre>
+    </section>
+
+    <p class="footnote" data-i18n="privacy">Le texte du contrat est envoyé au modèle pour l'analyse, puis oublié : seuls le nom du fichier, le nombre de pages et le résultat de la vérification sont enregistrés. En production, pour un cabinet, le modèle serait hébergé en Suisse (par exemple Infomaniak) ou chez le client.</p>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

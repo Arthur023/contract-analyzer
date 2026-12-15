@@ -1,0 +1,20 @@
+{
+  "name": "contract-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev public --d1 DB=contract-demo",
+    "deploy": "wrangler pages deploy public --project-name contract-demo",
+    "db:local": "wrangler d1 execute contract-demo --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute contract-demo --remote --file=schema.sql"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "pdfjs-dist": "^4.10.38",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "wrangler": "^4.173.1"
+  }
+}
