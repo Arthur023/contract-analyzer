@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .page { fill: #ffffff; stroke: #1f5f8b; }
+    .line { stroke: #9fb6c8; }
+    .check { fill: #1e7a46; }
+    @media (prefers-color-scheme: dark) {
+      .page { fill: #1f1f22; stroke: #7cb8e4; }
+      .line { stroke: #55657a; }
+      .check { fill: #5cc98a; }
+    }
+  </style>
+  <path class="page" d="M14 6h26l12 12v38a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" stroke-width="4" stroke-linejoin="round"/>
+  <path class="page" d="M40 6v12h12" stroke-width="4" stroke-linejoin="round" fill="none"/>
+  <path class="line" d="M20 26h22M20 34h22M20 42h12" stroke-width="4" stroke-linecap="round"/>
+  <circle class="check" cx="46" cy="48" r="13"/>
+  <path d="M40 48.5l4.2 4.2L52.5 44" stroke="#ffffff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
