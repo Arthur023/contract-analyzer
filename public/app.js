@@ -36,6 +36,7 @@ const MSG = {
     noFile: 'Choisissez un fichier PDF.', tooBig: 'Fichier trop lourd (5 Mo au maximum).',
     tooManyPages: `Trop de pages (${MAX_PAGES} au maximum).`, noText: "Aucun texte lisible dans ce PDF (document scanné ?).",
     failed: "L'analyse a échoué. Votre crédit n'a pas été utilisé, réessayez.",
+    dailyCap: "La démo a atteint sa limite du jour. Réessayez demain, ou écrivez-moi : arthurvandevelde.ch",
     summary: (v, t) => `${v}/${t} citations vérifiées dans la source`,
     reviewed: (n, t) => `${n}/${t} champs validés`,
     approve: 'Approuver', correct: 'Corriger', reject: 'Rejeter', page: 'page', viewSource: 'voir la page',
@@ -52,6 +53,7 @@ const MSG = {
     noFile: 'Choose a PDF file.', tooBig: 'File too large (5 MB max).',
     tooManyPages: `Too many pages (${MAX_PAGES} max).`, noText: 'No readable text in this PDF (scanned document?).',
     failed: 'The analysis failed. Your credit was not used, try again.',
+    dailyCap: 'The demo has reached its daily limit. Try again tomorrow, or write to me: arthurvandevelde.ch',
     summary: (v, t) => `${v}/${t} quotes verified in the source`,
     reviewed: (n, t) => `${n}/${t} fields reviewed`,
     approve: 'Approve', correct: 'Correct', reject: 'Reject', page: 'page', viewSource: 'view page',
@@ -170,7 +172,7 @@ async function analyse(buffer, name) {
   const { ok, data } = await api('/api/analyze', { name, pages })
   show('progress', false)
   await loadMe()
-  if (!ok) return msg('app-msg', data.error === 'quota_exhausted' ? m().noQuota : m().failed)
+  if (!ok) return msg('app-msg', data.error === 'quota_exhausted' ? m().noQuota : data.error === 'daily_cap' ? m().dailyCap : m().failed)
   state.result = data; state.pages = pages; state.name = name; state.reviews = {}
   renderResults()
   $('results').scrollIntoView({ behavior: 'smooth' })

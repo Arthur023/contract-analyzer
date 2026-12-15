@@ -8,12 +8,15 @@ export interface Env {
   AUTH_EMAIL_FROM?: string      // e.g. "Arthur Van de Velde <login@sunsetatlas.ch>"
   ANTHROPIC_API_KEY?: string    // Claude API key (secret)
   ADMIN_EMAIL?: string          // this email is admin (can grant runs)
+  DAILY_RUN_CAP?: string        // max analyses per day for all non-admin users together (default 25)
 }
 
 export const CODE_TTL_S = 600
 export const SESSION_TTL_S = 30 * 86400
 export const MAX_ATTEMPTS = 5
 export const MAX_CODES_PER_EMAIL_HOUR = 5
+export const MAX_CODES_PER_IP_HOUR = 5
+export const MAX_CODES_PER_IP_DAY = 20
 export const COOKIE_NAME = 'contract_demo_session'
 
 const enc = new TextEncoder()

@@ -3,7 +3,7 @@
 // (even when throttled) so the endpoint can't be used to probe accounts.
 import {
   Env, json, nowS, isValidEmail, normalizeEmail, generateCode, sha256hex,
-  randomId, hashIp, sendLoginCode, CODE_TTL_S, MAX_CODES_PER_EMAIL_HOUR,
+  randomId, hashIp, sendLoginCode, CODE_TTL_S, MAX_CODES_PER_EMAIL_HOUR, MAX_CODES_PER_IP_HOUR, MAX_CODES_PER_IP_DAY,
 } from '../_lib'
 
 export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
@@ -17,11 +17,20 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   ).bind(email, nowS() - 3600).first<{ n: number }>()
   if ((recent?.n ?? 0) >= MAX_CODES_PER_EMAIL_HOUR) return json({ ok: true })
 
+  // Throttle per IP as well (hashed, never stored raw): limits email spam and mass sign-ups.
+  const ipHash = await hashIp(env, request.headers.get('cf-connecting-ip') ?? '')
+  if (ipHash) {
+    const perIp = await env.DB.prepare(
+      `SELECT SUM(created_at > ?) AS hour, COUNT(*) AS day FROM login_codes
+       WHERE request_ip_hash = ? AND created_at > ?`,
+    ).bind(nowS() - 3600, ipHash, nowS() - 86400).first<{ hour: number | null; day: number }>()
+    if ((perIp?.hour ?? 0) >= MAX_CODES_PER_IP_HOUR || (perIp?.day ?? 0) >= MAX_CODES_PER_IP_DAY) return json({ ok: true })
+  }
+
   const code = generateCode()
   await env.DB.prepare(
     'INSERT INTO login_codes (id, email, code_hash, expires_at, request_ip_hash) VALUES (?, ?, ?, ?, ?)',
-  ).bind(randomId(), email, await sha256hex(code), nowS() + CODE_TTL_S,
-    await hashIp(env, request.headers.get('cf-connecting-ip') ?? '')).run()
+  ).bind(randomId(), email, await sha256hex(code), nowS() + CODE_TTL_S, ipHash).run()
 
   await env.DB.prepare(
     `DELETE FROM login_codes WHERE email = ? AND id NOT IN (
