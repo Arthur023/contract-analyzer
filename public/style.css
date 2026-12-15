@@ -83,3 +83,15 @@ table.admin { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .row.end { justify-content: flex-end; margin-top: 12px; }
 button.secondary { background: transparent; color: var(--text); border-color: var(--line); }
 .note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+/* pipeline replay */
+.pipeline { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.pipeline li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); }
+.pipeline li .icon { width: 18px; flex: none; text-align: center; }
+.pipeline li.active { color: var(--text); }
+.pipeline li.done { color: var(--text); }
+.pipeline li.done .icon { color: var(--ok); }
+.pipeline li small { display: block; color: var(--muted); }
+.pipeline .spinner { margin-top: 2px; }
+#rows tr.appear { animation: appear .35s ease both; }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

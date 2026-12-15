@@ -84,6 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   const fieldList = Object.entries(FIELDS).map(([k, d]) => `- ${k}: ${d}`).join('\n')
 
   let response
+  const started = Date.now()
   try {
     response = await client.messages.parse({
       model: MODEL,
@@ -122,7 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   ).bind(randomId(), user.id, name, pages.length, fields.length, verified,
     response.usage.input_tokens, response.usage.output_tokens).run()
 
-  const result = { model: MODEL, fields, verified, total: fields.length, analysed_at: nowS() }
+  const result = { model: MODEL, fields, verified, total: fields.length, analysed_at: nowS(), duration_ms: Date.now() - started }
 
   if (body.save_sample && user.is_admin) {
     await env.DB.prepare(

@@ -50,6 +50,14 @@ const MSG = {
     correct: 'Corriger', page: 'page', viewSource: 'voir la page', notInContract: 'Absent du contrat',
     checks: { verified: 'Citation vérifiée', no_quote: 'Pas de source', not_found: 'Citation introuvable', other: (p) => `Trouvée page ${p}` },
     sourcePage: (p) => `Source : page ${p}`, locale: 'fr-CH',
+    stepRead: 'Lecture du PDF dans votre navigateur', stepReadDone: (n, c) => `${n} pages, ${c.toLocaleString('fr-CH')} caractères`,
+    stepAi: (model) => `Extraction des clauses par l'IA (${model})`,
+    stepAiLive: 'Le modèle lit le contrat et renvoie pour chaque champ une réponse, la page et une citation exacte…',
+    stepAiReplay: (d, s) => `Analyse enregistrée du ${d}, rejouée sans nouvel appel au modèle${s ? ` (durée réelle : ${s} s)` : ''}`,
+    stepAiDone: (n, s) => `${n} champs extraits${s ? ` en ${s} s` : ''}`,
+    stepVerify: 'Vérification des citations dans le document (code, pas IA)',
+    stepVerifyDone: (v, t) => `${v}/${t} citations retrouvées mot pour mot à la page indiquée`,
+    stepReview: 'Validation humaine : à vous de jouer ci-dessous',
   },
   en: {
     codeSent: 'Code sent. Check your inbox (and spam).', badCode: 'Wrong or expired code.',
@@ -69,6 +77,14 @@ const MSG = {
     correct: 'Correct', page: 'page', viewSource: 'view page', notInContract: 'Not in the contract',
     checks: { verified: 'Quote verified', no_quote: 'No source', not_found: 'Quote not found', other: (p) => `Found on page ${p}` },
     sourcePage: (p) => `Source: page ${p}`, locale: 'en-GB',
+    stepRead: 'Reading the PDF in your browser', stepReadDone: (n, c) => `${n} pages, ${c.toLocaleString('en-GB')} characters`,
+    stepAi: (model) => `Clause extraction by the AI (${model})`,
+    stepAiLive: 'The model reads the contract and returns, for each field, an answer, the page and an exact quote…',
+    stepAiReplay: (d, s) => `Saved analysis from ${d}, replayed without a new model call${s ? ` (real duration: ${s} s)` : ''}`,
+    stepAiDone: (n, s) => `${n} fields extracted${s ? ` in ${s} s` : ''}`,
+    stepVerify: 'Checking the quotes in the document (code, not AI)',
+    stepVerifyDone: (v, t) => `${v}/${t} quotes found word for word on the stated page`,
+    stepReview: 'Human review: your turn, below',
   },
 }
 let lang = localStorage.getItem('lang') || 'fr'
@@ -195,8 +211,37 @@ async function readPdf(buffer) {
   return pages
 }
 
+// ---------- pipeline display ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+function pipeStart() { $('pipeline').innerHTML = ''; show('pipeline') }
+function pipeStep(title, detail = '') {
+  const li = document.createElement('li')
+  li.className = 'active'
+  li.innerHTML = `<span class="icon"><span class="spinner"></span></span><span><b>${esc(title)}</b><small>${esc(detail)}</small></span>`
+  $('pipeline').appendChild(li)
+  return {
+    detail: (d) => { li.querySelector('small').textContent = d },
+    done: (d) => { li.className = 'done'; li.querySelector('.icon').textContent = '✓'; if (d !== undefined) li.querySelector('small').textContent = d },
+    fail: () => { li.className = ''; li.querySelector('.icon').textContent = '✗' },
+  }
+}
+const fmtDate = (t) => new Date(t * 1000).toLocaleDateString(m().locale, { day: 'numeric', month: 'long', year: 'numeric' })
+const secs = (ms) => ms ? Math.round(ms / 1000) : null
+
+// Same check as the server (functions/api/analyze.ts), redone in the browser for the sample replay.
+function normalize(text) {
+  return text.replace(/[‘’]/g, "'").replace(/[«»“”]/g, '"')
+    .replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+function verifyQuote(quote, page, pages) {
+  if (!quote) return 'no_quote'
+  const q = normalize(quote)
+  if (page && page >= 1 && page <= pages.length && normalize(pages[page - 1]).includes(q)) return 'verified'
+  const other = pages.findIndex((p) => normalize(p).includes(q))
+  return other >= 0 ? `other_page:${other + 1}` : 'not_found'
+}
+
 function busy(on) {
-  show('progress', on)
   $('use-sample').disabled = on
   $('use-file').disabled = on
   $('regen-sample').disabled = on
@@ -205,37 +250,69 @@ function busy(on) {
 async function runAnalysis(buffer, name, saveSample = false) {
   msg('app-msg', '')
   show('results', false); show('viewer', false)
+  pipeStart()
+  const read = pipeStep(m().stepRead)
   let pages
   try { pages = await readPdf(buffer) } catch (e) {
+    read.fail()
     return msg('app-msg', e.message === 'too_many_pages' ? m().tooManyPages : m().noText)
   }
+  read.done(m().stepReadDone(pages.length, pages.join('').length))
   busy(true)
+  const ai = pipeStep(m().stepAi('claude-opus-5-5'), m().stepAiLive)
   const { ok, data } = await api('/api/analyze', { name, pages, save_sample: saveSample })
   busy(false)
   await loadMe()
   if (!ok) {
+    ai.fail(); show('pipeline', false)
     if (data.error === 'no_access') return openAccessDialog()
     if (data.error === 'not_signed_in') { state.pendingUpload = true; return openLogin() }
     if (data.error === 'daily_limit') return msg('app-msg', m().dailyLimit(data.limit))
     if (data.error === 'daily_cap') return msg('app-msg', m().dailyCap)
     return msg('app-msg', m().failed)
   }
+  ai.done(m().stepAiDone(data.total, secs(data.duration_ms)))
+  pipeStep(m().stepVerify).done(m().stepVerifyDone(data.verified, data.total))
+  pipeStep(m().stepReview).done()
   if (saveSample) msg('app-msg', m().sampleSaved, true)
-  showResult(data, pages, name, false)
+  showResult(data, pages, name, false, true)
 }
 
-function showResult(result, pages, name, saved) {
+function showResult(result, pages, name, saved, animate = false) {
   state.result = result; state.pages = pages; state.name = name; state.reviews = {}; state.saved = saved
+  state.animate = animate
   renderResults()
+  state.animate = false
   $('results').scrollIntoView({ behavior: 'smooth' })
 }
 
-// Sample: the saved result, no AI call, no sign-in.
+// Sample: replay of the saved analysis. Reading the PDF and checking the quotes are really done
+// here in the browser; only the AI step is replayed from the saved result (and the page says so).
 $('use-sample').addEventListener('click', async () => {
   msg('app-msg', '')
-  const { ok, data } = await api('/api/sample')
-  if (!ok) return msg('app-msg', m().noSample)
-  showResult(data.result, data.pages, data.name, true)
+  show('results', false); show('viewer', false)
+  busy(true)
+  pipeStart()
+  const read = pipeStep(m().stepRead)
+  const [pdfRes, sample] = await Promise.all([fetch(SAMPLE_URL), api('/api/sample')])
+  if (!sample.ok) { read.fail(); busy(false); show('pipeline', false); return msg('app-msg', m().noSample) }
+  const pages = await readPdf(await pdfRes.arrayBuffer())
+  await sleep(700)
+  read.done(m().stepReadDone(pages.length, pages.join('').length))
+
+  const r = sample.data.result
+  const ai = pipeStep(m().stepAi(r.model), m().stepAiReplay(fmtDate(r.analysed_at), secs(r.duration_ms)))
+  await sleep(3500)
+  ai.done(m().stepAiDone(r.total, secs(r.duration_ms)))
+
+  const check = pipeStep(m().stepVerify)
+  const fields = r.fields.map((f) => ({ ...f, check: verifyQuote(f.quote, f.page, pages) }))
+  const verified = fields.filter((f) => f.check === 'verified').length
+  await sleep(1200)
+  check.done(m().stepVerifyDone(verified, fields.length))
+  pipeStep(m().stepReview).done()
+  busy(false)
+  showResult({ ...r, fields, verified }, pages, sample.data.name, true, true)
 })
 
 // Admin: analyse the sample with the AI and save it for everyone.
@@ -281,7 +358,8 @@ function renderResults() {
          ${f.page ? `<button class="link" data-view="${i}">${m().page} ${f.page}, ${m().viewSource}</button>` : ''}`
       : checkBadge('no_quote')
     const btn = (s, label) => `<button class="small ${rev.status === s ? 'on-' + s : ''}" data-review="${i}" data-status="${s}">${label}</button>`
-    return `<tr>
+    const anim = state.animate ? ` class="appear" style="animation-delay:${i * 90}ms"` : ''
+    return `<tr${anim}>
       <td class="key">${esc(f.key)}<small>${esc(f.label)}</small></td>
       <td class="value">${value ? esc(value) : `<span class="muted">${m().notInContract}</span>`}</td>
       <td class="source">${source}</td>
