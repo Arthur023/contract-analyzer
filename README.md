@@ -4,7 +4,7 @@ A working prototype of a document-processing pilot for a law firm: an LLM reads 
 proposes its key clauses, **every answer is linked to the exact passage it came from and checked in
 code**, and a person approves, corrects or rejects each result before anything is used.
 
-Live demo: https://contract-demo-cr0.pages.dev (sign in by email, first analysis free)
+Live demo: https://demo.arthurvandevelde.ch (the sample analysis is open to everyone; analysing your own PDF is on request)
 
 ## Why it is built this way
 
@@ -40,9 +40,12 @@ reject, source viewer, JSON export
   stated page, falling back to the other pages.
 - **Accounts:** passwordless sign-in with a 6-digit email code (hashed, single use, rate limited,
   attempt cap), server-side sessions in a signed httpOnly cookie, so logout revokes immediately.
-- **Cost control:** one free analysis per account; an admin page raises a user's quota and shows
-  usage and estimated cost. A monthly spend limit is set on the API account. Limits of 10 pages and
-  5 MB per document.
+- **Cost control:** the sample contract is analysed once by the AI and the saved result is served to
+  everyone, with no sign-in and no model call. Analysing your own PDF needs an account and access
+  granted by the admin: the user asks from the page, the admin gets an email, grants access on the
+  admin page, and the user is notified by email. Then a per-user limit (default 5 per 24 h) and a
+  global daily cap apply. Login codes are throttled per email and per IP. Answers are capped in
+  length. A monthly spend limit is set on the API account. Limits of 10 pages and 5 MB per document.
 - **Privacy:** the PDF is read in the browser; only its text is sent. The server stores the file
   name, page count and verification outcome, never the contract text.
 
@@ -59,13 +62,16 @@ The extraction schema, verification and review steps do not change.
 functions/api/
   _lib.ts               auth helpers: codes, sessions, cookies, email (Resend)
   auth/                 request-code, verify, me, logout
-  analyze.ts            quota, Claude call, quote verification, run log
-  admin/users.ts        list users, set quotas (admin only)
+  analyze.ts            access + limits, Claude call, quote verification, run log, save sample (admin)
+  sample.ts             the saved sample analysis, open to everyone
+  access/request.ts     ask the admin for upload access (emails the admin)
+  admin/users.ts        list users, grant access, set daily limits (admin only, emails the user)
 public/
   index.html, app.js    demo UI (French / English), PDF.js text extraction, review table
   admin.html            user and quota management
   samples/              fictional Swiss IT services contract (4 pages)
-schema.sql              D1 tables: users, login_codes, sessions, runs
+schema.sql              D1 tables: users, login_codes, sessions, runs, sample_cache
+migrations-001-access.sql  adds upload access and the sample cache to an existing database
 ```
 
 ## Run it yourself

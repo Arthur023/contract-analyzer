@@ -14,8 +14,12 @@
   <main class="wrap">
     <section class="card" style="margin-top:24px">
       <p class="muted" id="totals"></p>
+      <p class="note">Les demandes d'accès en attente sont en haut. Cocher « Accès » et enregistrer envoie un e-mail à l'utilisateur.</p>
       <table class="admin">
-        <thead><tr><th>E-mail</th><th>Inscrit</th><th>Dernière analyse</th><th>Utilisées</th><th>Autorisées</th><th>Coût estimé</th><th></th></tr></thead>
+        <thead><tr>
+          <th>E-mail</th><th>Inscrit</th><th>Demande</th><th>Accès</th><th>Limite / jour</th>
+          <th>Aujourd'hui</th><th>Total</th><th>Coût estimé</th><th></th>
+        </tr></thead>
         <tbody id="users"></tbody>
       </table>
       <p class="msg" id="admin-msg"></p>
@@ -33,19 +37,28 @@
       if (!res.ok) { $('admin-msg').textContent = 'Accès refusé. Connectez-vous avec le compte admin sur la démo.'; return }
       const { users } = await res.json()
       const total = users.reduce((s, u) => s + cost(u), 0)
-      $('totals').textContent = `${users.length} utilisateurs · ${users.reduce((s, u) => s + u.runs_used, 0)} analyses · environ $${total.toFixed(2)}`
-      $('users').innerHTML = users.map((u) => `<tr>
-        <td>${esc(u.email)}</td><td>${day(u.created_at)}</td><td>${day(u.last_run_at)}</td>
-        <td>${u.runs_used}</td>
-        <td><input type="number" min="0" max="1000" value="${u.runs_allowed}" data-id="${esc(u.id)}"></td>
-        <td>$${cost(u).toFixed(2)}</td>
-        <td><button class="small" data-save="${esc(u.id)}">Enregistrer</button></td></tr>`).join('')
+      const pending = users.filter((u) => u.access_requested_at && !u.upload_access).length
+      $('totals').textContent = `${users.length} utilisateurs · ${pending} demande(s) en attente · ` +
+        `${users.reduce((s, u) => s + u.runs_total, 0)} analyses · environ $${total.toFixed(2)}`
+      $('users').innerHTML = users.map((u) => {
+        const waiting = u.access_requested_at && !u.upload_access
+        return `<tr${waiting ? ' style="background:color-mix(in srgb, var(--warn) 10%, transparent)"' : ''}>
+          <td>${esc(u.email)}</td><td>${day(u.created_at)}</td>
+          <td>${waiting ? '<b>En attente</b><br>' : ''}${day(u.access_requested_at)}</td>
+          <td><input type="checkbox" data-access="${esc(u.id)}" ${u.upload_access ? 'checked' : ''}></td>
+          <td><input type="number" min="0" max="100" value="${u.daily_limit}" data-limit="${esc(u.id)}"></td>
+          <td>${u.runs_today}</td><td>${u.runs_total}</td><td>$${cost(u).toFixed(2)}</td>
+          <td><button class="small" data-save="${esc(u.id)}">Enregistrer</button></td></tr>`
+      }).join('')
     }
     $('users').addEventListener('click', async (e) => {
       const id = e.target.dataset?.save
       if (!id) return
-      const runs = Number(document.querySelector(`input[data-id="${CSS.escape(id)}"]`).value)
-      const res = await fetch('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user_id: id, runs_allowed: runs }) })
+      const sel = (attr) => document.querySelector(`input[${attr}="${CSS.escape(id)}"]`)
+      const res = await fetch('/api/admin/users', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ user_id: id, upload_access: sel('data-access').checked, daily_limit: Number(sel('data-limit').value) }),
+      })
       $('admin-msg').textContent = res.ok ? 'Enregistré.' : 'Erreur.'
       $('admin-msg').classList.toggle('ok', res.ok)
       load()

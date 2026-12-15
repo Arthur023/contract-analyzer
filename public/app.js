@@ -4,24 +4,28 @@ pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.mjs'
 const $ = (id) => document.getElementById(id)
 const MAX_PAGES = 10
 const MAX_BYTES = 5 * 1024 * 1024
+const SAMPLE_URL = '/samples/contrat-prestation.pdf'
 
 // ---------- i18n ----------
 const T = {
-  fr: {},  // French text lives in the HTML
   en: {
-    brand: 'AI contract analysis', logout: 'Sign out',
+    brand: 'AI contract analysis', logout: 'Sign out', login: 'Sign in',
     title: 'Extract the key clauses of a contract, with the source of every answer',
     lead: 'The AI reads the contract and proposes the key information. Every answer is linked to the exact passage in the document, checked automatically. A person then approves or corrects each result.',
     s1t: 'Reading', s1: 'The PDF text is extracted in your browser, page by page.',
     s2t: 'Extraction', s2: 'An LLM returns, for each field, an answer, the page and an exact quote.',
     s3t: 'Verification', s3: 'The code checks that each quote really exists on the page given.',
     s4t: 'Human review', s4: 'You approve, correct or reject each field, then export the result.',
-    loginTitle: 'Passwordless sign-in', loginLead: 'Enter your email and you will receive a 6-digit code. Your first analysis is free.',
-    sendCode: 'Get a code', verify: 'Sign in',
-    analyseTitle: 'Analyse a contract', sampleTitle: 'Sample contract', sampleLead: 'Fictional IT services contract, 4 pages, 15 articles, Swiss law (in French).',
-    useSample: 'Analyse the sample', viewPdf: 'View the PDF', uploadTitle: 'Your PDF',
-    uploadLead: 'Up to 10 pages and 5 MB. Do not use a real confidential contract: this is a demo.',
+    analyseTitle: 'Analyse a contract', sampleTitle: 'Sample contract',
+    sampleLead: 'Fictional IT services contract, 4 pages, 15 articles, Swiss law (in French). Saved result, shown instantly, no sign-in needed.',
+    useSample: 'See the sample analysis', viewPdf: 'View the PDF', regenSample: 'Regenerate with AI (admin)',
+    uploadTitle: 'Your PDF', uploadLead: 'On request: sign in and ask for access. Up to 10 pages and 5 MB. Do not use a real confidential contract: this is a demo.',
     analyseFile: 'Analyse', working: 'Analysing, this takes 20 to 60 seconds…',
+    loginTitle: 'Passwordless sign-in', loginLead: 'To analyse your own PDF, sign in: enter your email and you will receive a 6-digit code.',
+    sendCode: 'Get a code', verify: 'Sign in', cancel: 'Cancel',
+    accessTitle: 'Ask Arthur for access', askAccess: 'Ask for access',
+    accessLead: 'Analysing your own PDFs is open on request, to keep the demo under control. Arthur gets your request by email and lets you know as soon as access is open.',
+    accessPh: 'Optional message (who you are, what you would like to test)',
     resultsTitle: 'Results', colField: 'Field', colValue: 'Proposed answer', colSource: 'Source in the document', colReview: 'Review',
     export: 'Export (JSON)', close: 'Close',
     privacy: 'The contract text is sent to the model for the analysis and then discarded: only the file name, the number of pages and the verification outcome are stored. In production, for a law firm, the model would be hosted in Switzerland (for example Infomaniak) or at the client.',
@@ -31,55 +35,66 @@ const MSG = {
   fr: {
     codeSent: 'Code envoyé. Vérifiez votre boîte mail (et les spams).', badCode: 'Code incorrect ou expiré.',
     badEmail: 'Adresse e-mail invalide.', emailFailed: "L'envoi de l'e-mail a échoué, réessayez.",
-    quota: (left) => left === null ? 'Admin : analyses illimitées' : `${left} analyse${left === 1 ? '' : 's'} restante${left === 1 ? '' : 's'}`,
-    noQuota: "Vous avez utilisé votre analyse gratuite. Écrivez-moi si vous souhaitez en faire d'autres : arthurvandevelde.ch",
+    quota: (u) => u.is_admin ? 'Admin : illimité' : u.upload_access ? `${Math.max(0, u.daily_limit - u.runs_today)}/${u.daily_limit} analyses restantes aujourd'hui` : 'Exemple uniquement',
     noFile: 'Choisissez un fichier PDF.', tooBig: 'Fichier trop lourd (5 Mo au maximum).',
-    tooManyPages: `Trop de pages (${MAX_PAGES} au maximum).`, noText: "Aucun texte lisible dans ce PDF (document scanné ?).",
-    failed: "L'analyse a échoué. Votre crédit n'a pas été utilisé, réessayez.",
-    dailyCap: "La démo a atteint sa limite du jour. Réessayez demain, ou écrivez-moi : arthurvandevelde.ch",
+    tooManyPages: `Trop de pages (${MAX_PAGES} au maximum).`, noText: 'Aucun texte lisible dans ce PDF (document scanné ?).',
+    failed: "L'analyse a échoué, réessayez.", dailyLimit: (n) => `Limite atteinte : ${n} analyses par jour. Réessayez demain.`,
+    dailyCap: 'La démo a atteint sa limite du jour. Réessayez demain, ou écrivez-moi : arthurvandevelde.ch',
+    noSample: "L'exemple n'est pas encore disponible. Réessayez plus tard.",
+    requested: "Demande envoyée. Arthur vous préviendra par e-mail dès que l'accès est ouvert.",
+    alreadyRequested: "Votre demande est déjà envoyée. Vous recevrez un e-mail dès que l'accès est ouvert.",
+    sampleSaved: 'Exemple enregistré : tous les visiteurs voient maintenant ce résultat.',
+    savedNote: (d) => `Résultat enregistré de l'analyse par l'IA du ${d}. Il est affiché tel quel, sans nouvel appel au modèle.`,
     summary: (v, t) => `${v}/${t} citations vérifiées dans la source`,
     reviewed: (n, t) => `${n}/${t} champs validés`,
-    approve: 'Approuver', correct: 'Corriger', reject: 'Rejeter', page: 'page', viewSource: 'voir la page',
-    notInContract: 'Absent du contrat', checks: {
-      verified: 'Citation vérifiée', no_quote: 'Pas de source', not_found: 'Citation introuvable', other: (p) => `Trouvée page ${p}`,
-    },
-    sourcePage: (p) => `Source : page ${p}`,
+    correct: 'Corriger', page: 'page', viewSource: 'voir la page', notInContract: 'Absent du contrat',
+    checks: { verified: 'Citation vérifiée', no_quote: 'Pas de source', not_found: 'Citation introuvable', other: (p) => `Trouvée page ${p}` },
+    sourcePage: (p) => `Source : page ${p}`, locale: 'fr-CH',
   },
   en: {
     codeSent: 'Code sent. Check your inbox (and spam).', badCode: 'Wrong or expired code.',
     badEmail: 'Invalid email address.', emailFailed: 'Sending the email failed, try again.',
-    quota: (left) => left === null ? 'Admin: unlimited analyses' : `${left} analysis${left === 1 ? '' : 'es'} left`,
-    noQuota: 'You have used your free analysis. Write to me if you would like more: arthurvandevelde.ch',
+    quota: (u) => u.is_admin ? 'Admin: unlimited' : u.upload_access ? `${Math.max(0, u.daily_limit - u.runs_today)}/${u.daily_limit} analyses left today` : 'Sample only',
     noFile: 'Choose a PDF file.', tooBig: 'File too large (5 MB max).',
     tooManyPages: `Too many pages (${MAX_PAGES} max).`, noText: 'No readable text in this PDF (scanned document?).',
-    failed: 'The analysis failed. Your credit was not used, try again.',
+    failed: 'The analysis failed, try again.', dailyLimit: (n) => `Limit reached: ${n} analyses per day. Try again tomorrow.`,
     dailyCap: 'The demo has reached its daily limit. Try again tomorrow, or write to me: arthurvandevelde.ch',
+    noSample: 'The sample is not available yet. Try again later.',
+    requested: 'Request sent. Arthur will let you know by email as soon as access is open.',
+    alreadyRequested: 'Your request has already been sent. You will get an email as soon as access is open.',
+    sampleSaved: 'Sample saved: every visitor now sees this result.',
+    savedNote: (d) => `Saved result of the AI analysis from ${d}. It is shown as is, without a new call to the model.`,
     summary: (v, t) => `${v}/${t} quotes verified in the source`,
     reviewed: (n, t) => `${n}/${t} fields reviewed`,
-    approve: 'Approve', correct: 'Correct', reject: 'Reject', page: 'page', viewSource: 'view page',
-    notInContract: 'Not in the contract', checks: {
-      verified: 'Quote verified', no_quote: 'No source', not_found: 'Quote not found', other: (p) => `Found on page ${p}`,
-    },
-    sourcePage: (p) => `Source: page ${p}`,
+    correct: 'Correct', page: 'page', viewSource: 'view page', notInContract: 'Not in the contract',
+    checks: { verified: 'Quote verified', no_quote: 'No source', not_found: 'Quote not found', other: (p) => `Found on page ${p}` },
+    sourcePage: (p) => `Source: page ${p}`, locale: 'en-GB',
   },
 }
 let lang = localStorage.getItem('lang') || 'fr'
 const frText = {}
+const frPh = {}
 document.querySelectorAll('[data-i18n]').forEach((el) => { frText[el.dataset.i18n] = el.textContent })
+document.querySelectorAll('[data-i18n-ph]').forEach((el) => { frPh[el.dataset.i18nPh] = el.placeholder })
+const m = () => MSG[lang]
+
 function applyLang() {
   document.documentElement.lang = lang
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const k = el.dataset.i18n
     el.textContent = lang === 'en' && T.en[k] ? T.en[k] : frText[k]
   })
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+    const k = el.dataset.i18nPh
+    el.placeholder = lang === 'en' && T.en[k] ? T.en[k] : frPh[k]
+  })
   $('lang-toggle').textContent = lang === 'fr' ? 'EN' : 'FR'
-  if (state.user) renderQuota()
+  renderUser()
   if (state.result) renderResults()
 }
-const m = () => MSG[lang]
 
 // ---------- state ----------
-const state = { user: null, result: null, pages: [], name: '', reviews: {} }
+const state = { user: null, result: null, pages: [], name: '', reviews: {}, saved: false, pendingUpload: false }
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -99,28 +114,30 @@ async function api(path, body) {
 async function loadMe() {
   const { data } = await api('/api/auth/me')
   state.user = data.user
-  show('login', !state.user)
-  show('app', !!state.user)
-  show('logout', !!state.user)
-  show('admin-link', !!state.user?.is_admin)
-  if (state.user) renderQuota()
+  renderUser()
 }
-function runsLeft() {
+function renderUser() {
   const u = state.user
-  return u.is_admin ? null : Math.max(0, u.runs_allowed - u.runs_used)
+  show('logout', !!u)
+  show('login-link', !u)
+  show('admin-link', !!u?.is_admin)
+  show('regen-sample', !!u?.is_admin)
+  show('quota', !!u)
+  if (u) $('quota').textContent = m().quota(u)
 }
-function renderQuota() {
-  $('quota').textContent = m().quota(runsLeft())
-  const none = runsLeft() === 0
-  $('use-sample').disabled = none
-  $('use-file').disabled = none
-  if (none) msg('app-msg', m().noQuota)
+
+function openLogin() {
+  show('login')
+  msg('login-msg', '')
+  $('login').scrollIntoView({ behavior: 'smooth', block: 'center' })
+  $('email').focus()
 }
+$('login-link').addEventListener('click', openLogin)
+$('login-cancel').addEventListener('click', () => { show('login', false); state.pendingUpload = false })
 
 $('email-form').addEventListener('submit', async (e) => {
   e.preventDefault()
-  const email = $('email').value.trim()
-  const { ok, data } = await api('/api/auth/request-code', { email })
+  const { ok, data } = await api('/api/auth/request-code', { email: $('email').value.trim() })
   if (!ok) return msg('login-msg', data.error === 'invalid_email' ? m().badEmail : m().emailFailed)
   msg('login-msg', m().codeSent, true)
   show('code-form')
@@ -130,19 +147,37 @@ $('code-form').addEventListener('submit', async (e) => {
   e.preventDefault()
   const { ok } = await api('/api/auth/verify', { email: $('email').value.trim(), code: $('code').value.trim() })
   if (!ok) return msg('login-msg', m().badCode)
-  msg('login-msg', '')
+  show('login', false); show('code-form', false); $('code').value = ''
   await loadMe()
+  if (state.pendingUpload) { state.pendingUpload = false; startUpload() }
 })
 $('logout').addEventListener('click', async () => {
   await api('/api/auth/logout', {})
-  state.result = null
-  show('results', false); show('viewer', false)
   await loadMe()
 })
 $('lang-toggle').addEventListener('click', () => {
   lang = lang === 'fr' ? 'en' : 'fr'
   localStorage.setItem('lang', lang)
   applyLang()
+})
+
+// ---------- access request ----------
+function openAccessDialog() {
+  const asked = !!state.user?.access_requested
+  msg('access-msg', asked ? m().alreadyRequested : '', asked)
+  show('access-request', !asked)
+  show('access-dialog')
+}
+$('access-cancel').addEventListener('click', () => show('access-dialog', false))
+$('access-dialog').addEventListener('click', (e) => { if (e.target.id === 'access-dialog') show('access-dialog', false) })
+$('access-request').addEventListener('click', async () => {
+  $('access-request').disabled = true
+  const { ok } = await api('/api/access/request', { message: $('access-message').value })
+  $('access-request').disabled = false
+  if (!ok) return msg('access-msg', m().failed)
+  if (state.user) state.user.access_requested = true
+  msg('access-msg', m().requested, true)
+  show('access-request', false)
 })
 
 // ---------- PDF reading (in the browser) ----------
@@ -160,34 +195,66 @@ async function readPdf(buffer) {
   return pages
 }
 
-async function analyse(buffer, name) {
+function busy(on) {
+  show('progress', on)
+  $('use-sample').disabled = on
+  $('use-file').disabled = on
+  $('regen-sample').disabled = on
+}
+
+async function runAnalysis(buffer, name, saveSample = false) {
   msg('app-msg', '')
   show('results', false); show('viewer', false)
   let pages
   try { pages = await readPdf(buffer) } catch (e) {
     return msg('app-msg', e.message === 'too_many_pages' ? m().tooManyPages : m().noText)
   }
-  $('use-sample').disabled = true; $('use-file').disabled = true
-  show('progress')
-  const { ok, data } = await api('/api/analyze', { name, pages })
-  show('progress', false)
+  busy(true)
+  const { ok, data } = await api('/api/analyze', { name, pages, save_sample: saveSample })
+  busy(false)
   await loadMe()
-  if (!ok) return msg('app-msg', data.error === 'quota_exhausted' ? m().noQuota : data.error === 'daily_cap' ? m().dailyCap : m().failed)
-  state.result = data; state.pages = pages; state.name = name; state.reviews = {}
+  if (!ok) {
+    if (data.error === 'no_access') return openAccessDialog()
+    if (data.error === 'not_signed_in') { state.pendingUpload = true; return openLogin() }
+    if (data.error === 'daily_limit') return msg('app-msg', m().dailyLimit(data.limit))
+    if (data.error === 'daily_cap') return msg('app-msg', m().dailyCap)
+    return msg('app-msg', m().failed)
+  }
+  if (saveSample) msg('app-msg', m().sampleSaved, true)
+  showResult(data, pages, name, false)
+}
+
+function showResult(result, pages, name, saved) {
+  state.result = result; state.pages = pages; state.name = name; state.reviews = {}; state.saved = saved
   renderResults()
   $('results').scrollIntoView({ behavior: 'smooth' })
 }
 
+// Sample: the saved result, no AI call, no sign-in.
 $('use-sample').addEventListener('click', async () => {
-  const res = await fetch('/samples/contrat-prestation.pdf')
-  analyse(await res.arrayBuffer(), 'contrat-prestation.pdf')
+  msg('app-msg', '')
+  const { ok, data } = await api('/api/sample')
+  if (!ok) return msg('app-msg', m().noSample)
+  showResult(data.result, data.pages, data.name, true)
 })
-$('use-file').addEventListener('click', async () => {
+
+// Admin: analyse the sample with the AI and save it for everyone.
+$('regen-sample').addEventListener('click', async () => {
+  const res = await fetch(SAMPLE_URL)
+  runAnalysis(await res.arrayBuffer(), 'contrat-prestation.pdf', true)
+})
+
+// Own PDF: needs sign-in and access granted by the admin.
+function startUpload() {
+  msg('app-msg', '')
+  if (!state.user) { state.pendingUpload = true; return openLogin() }
+  if (!state.user.upload_access) return openAccessDialog()
   const f = $('file').files[0]
   if (!f) return msg('app-msg', m().noFile)
   if (f.size > MAX_BYTES) return msg('app-msg', m().tooBig)
-  analyse(await f.arrayBuffer(), f.name)
-})
+  f.arrayBuffer().then((buf) => runAnalysis(buf, f.name))
+}
+$('use-file').addEventListener('click', startUpload)
 
 // ---------- results + human review ----------
 function checkBadge(check) {
@@ -203,6 +270,9 @@ function renderResults() {
   show('results')
   $('summary').textContent = m().summary(r.verified, r.total)
   $('doc-name').textContent = `${state.name} · ${state.pages.length} page(s) · ${r.model}`
+  const when = r.analysed_at ? new Date(r.analysed_at * 1000).toLocaleDateString(m().locale, { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+  $('result-note').textContent = state.saved ? m().savedNote(when) : ''
+  show('result-note', state.saved)
   $('rows').innerHTML = r.fields.map((f, i) => {
     const rev = state.reviews[i] || {}
     const value = rev.status === 'corrected' ? rev.value : f.value
@@ -218,8 +288,7 @@ function renderResults() {
       <td class="review">${btn('approved', '✓')} ${btn('corrected', '✎')} ${btn('rejected', '✗')}</td>
     </tr>`
   }).join('')
-  const n = Object.keys(state.reviews).length
-  $('review-count').textContent = m().reviewed(n, r.fields.length)
+  $('review-count').textContent = m().reviewed(Object.keys(state.reviews).length, r.fields.length)
 }
 
 $('rows').addEventListener('click', (e) => {
@@ -244,12 +313,10 @@ function openViewer(i) {
   const pageNo = f.check.startsWith('other_page:') ? Number(f.check.split(':')[1]) : f.page
   const text = state.pages[pageNo - 1] || ''
   $('viewer-title').textContent = `${f.key} · ${m().sourcePage(pageNo)}`
-  // Highlight the quote, tolerant to whitespace differences.
   let html = esc(text)
   if (f.quote) {
     const words = f.quote.trim().split(/\s+/).map((w) => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    const re = new RegExp(words.join('\\s+'), 'i')
-    html = html.replace(re, (mm) => `<mark>${mm}</mark>`)
+    html = html.replace(new RegExp(words.join('\\s+'), 'i'), (mm) => `<mark>${mm}</mark>`)
   }
   $('viewer-text').innerHTML = html
   show('viewer')

@@ -75,3 +75,11 @@ mark { background: var(--mark); color: inherit; padding: 1px 0; }
 table.admin { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .admin th, .admin td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6px; }
 .admin input { width: 70px; min-width: 0; padding: 4px 6px; }
+
+/* access dialog */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+.dialog { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: 480px; width: 100%; }
+.dialog textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+.row.end { justify-content: flex-end; margin-top: 12px; }
+button.secondary { background: transparent; color: var(--text); border-color: var(--line); }
+.note { font-size: 13px; color: var(--muted); margin: 0 0 10px; }

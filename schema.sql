@@ -4,12 +4,16 @@
 -- Timestamps are INTEGER Unix seconds.
 
 -- One row per person. Email is the identity (passwordless login by code).
--- runs_allowed starts at 1: one free analysis; the admin can raise it.
+-- Own-PDF uploads need access granted by the admin (on request); the sample is free for all.
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT    PRIMARY KEY,
   email         TEXT    UNIQUE NOT NULL,
-  runs_allowed  INTEGER NOT NULL DEFAULT 1,
-  runs_used     INTEGER NOT NULL DEFAULT 0,
+  runs_allowed  INTEGER NOT NULL DEFAULT 1,     -- legacy (first version), unused
+  runs_used     INTEGER NOT NULL DEFAULT 0,     -- legacy (first version), unused
+  upload_access INTEGER NOT NULL DEFAULT 0,     -- 1 = may analyse own PDFs (granted by the admin)
+  daily_limit   INTEGER NOT NULL DEFAULT 5,     -- own-PDF analyses per 24 h
+  access_requested_at INTEGER,
+  access_granted_at   INTEGER,
   is_admin      INTEGER NOT NULL DEFAULT 0,
   created_at    INTEGER NOT NULL DEFAULT (unixepoch()),
   last_login_at INTEGER
@@ -52,3 +56,12 @@ CREATE TABLE IF NOT EXISTS runs (
   created_at    INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX IF NOT EXISTS idx_runs_user_id ON runs (user_id);
+
+-- The sample contract is analysed once (by the admin) and the result served to everyone.
+CREATE TABLE IF NOT EXISTS sample_cache (
+  id          TEXT    PRIMARY KEY,
+  name        TEXT    NOT NULL,
+  pages_json  TEXT    NOT NULL,
+  result_json TEXT    NOT NULL,
+  created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+);

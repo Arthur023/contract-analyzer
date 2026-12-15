@@ -16,6 +16,7 @@
       <div class="top-actions">
         <button class="link" id="lang-toggle">EN</button>
         <a class="link hidden" id="admin-link" href="/admin.html">Admin</a>
+        <button class="link hidden" id="login-link" data-i18n="login">Se connecter</button>
         <button class="link hidden" id="logout" data-i18n="logout">Se déconnecter</button>
       </div>
     </div>
@@ -33,39 +34,25 @@
       </ol>
     </section>
 
-    <!-- Sign in -->
-    <section class="card hidden" id="login">
-      <h2 data-i18n="loginTitle">Connexion sans mot de passe</h2>
-      <p class="muted" data-i18n="loginLead">Entrez votre e-mail, vous recevrez un code à 6 chiffres. La première analyse est offerte.</p>
-      <form id="email-form" class="row">
-        <input type="email" id="email" required placeholder="nom@exemple.ch" autocomplete="email">
-        <button type="submit" data-i18n="sendCode">Recevoir un code</button>
-      </form>
-      <form id="code-form" class="row hidden">
-        <input type="text" id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code">
-        <button type="submit" data-i18n="verify">Se connecter</button>
-      </form>
-      <p class="msg" id="login-msg"></p>
-    </section>
-
     <!-- Analyse -->
-    <section class="card hidden" id="app">
+    <section class="card" id="app">
       <div class="row space">
         <h2 data-i18n="analyseTitle">Analyser un contrat</h2>
-        <span class="pill" id="quota"></span>
+        <span class="pill hidden" id="quota"></span>
       </div>
       <div class="choices">
         <div class="choice">
           <b data-i18n="sampleTitle">Contrat d'exemple</b>
-          <p class="muted" data-i18n="sampleLead">Contrat de prestations informatiques fictif, 4 pages, 15 articles, droit suisse.</p>
+          <p class="muted" data-i18n="sampleLead">Contrat de prestations informatiques fictif, 4 pages, 15 articles, droit suisse. Résultat enregistré, affiché immédiatement, sans connexion.</p>
           <div class="row">
-            <button id="use-sample" data-i18n="useSample">Analyser l'exemple</button>
+            <button id="use-sample" data-i18n="useSample">Voir l'analyse de l'exemple</button>
             <a class="link" href="/samples/contrat-prestation.pdf" target="_blank" data-i18n="viewPdf">Voir le PDF</a>
+            <button class="link hidden" id="regen-sample" data-i18n="regenSample">Régénérer avec l'IA (admin)</button>
           </div>
         </div>
         <div class="choice">
           <b data-i18n="uploadTitle">Votre PDF</b>
-          <p class="muted" data-i18n="uploadLead">10 pages et 5 Mo au maximum. N'utilisez pas de contrat confidentiel réel : c'est une démo.</p>
+          <p class="muted" data-i18n="uploadLead">Sur demande : connectez-vous et demandez l'accès. 10 pages et 5 Mo au maximum. N'utilisez pas de contrat confidentiel réel : c'est une démo.</p>
           <div class="row">
             <input type="file" id="file" accept="application/pdf">
             <button id="use-file" data-i18n="analyseFile">Analyser</button>
@@ -76,6 +63,36 @@
       <div class="hidden progress" id="progress"><span class="spinner"></span><span data-i18n="working">Analyse en cours, cela prend 20 à 60 secondes…</span></div>
     </section>
 
+    <!-- Sign in (shown when needed) -->
+    <section class="card hidden" id="login">
+      <h2 data-i18n="loginTitle">Connexion sans mot de passe</h2>
+      <p class="muted" data-i18n="loginLead">Pour analyser votre propre PDF, connectez-vous : entrez votre e-mail, vous recevrez un code à 6 chiffres.</p>
+      <form id="email-form" class="row">
+        <input type="email" id="email" required placeholder="nom@exemple.ch" autocomplete="email">
+        <button type="submit" data-i18n="sendCode">Recevoir un code</button>
+        <button type="button" class="link" id="login-cancel" data-i18n="cancel">Annuler</button>
+      </form>
+      <form id="code-form" class="row hidden">
+        <input type="text" id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code">
+        <button type="submit" data-i18n="verify">Se connecter</button>
+      </form>
+      <p class="msg" id="login-msg"></p>
+    </section>
+
+    <!-- Access request dialog -->
+    <div class="overlay hidden" id="access-dialog" role="dialog" aria-modal="true" aria-labelledby="access-title">
+      <div class="dialog">
+        <h2 id="access-title" data-i18n="accessTitle">Demandez l'accès à Arthur</h2>
+        <p class="muted" data-i18n="accessLead">L'analyse de vos propres PDF est ouverte sur demande, pour garder la démo sous contrôle. Arthur reçoit votre demande par e-mail et vous prévient dès que l'accès est ouvert.</p>
+        <textarea id="access-message" rows="3" maxlength="500" data-i18n-ph="accessPh" placeholder="Message facultatif (qui vous êtes, ce que vous aimeriez tester)"></textarea>
+        <p class="msg" id="access-msg"></p>
+        <div class="row end">
+          <button class="secondary" id="access-cancel" data-i18n="cancel">Annuler</button>
+          <button id="access-request" data-i18n="askAccess">Demander l'accès</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Results -->
     <section class="card hidden" id="results">
       <div class="row space">
@@ -83,6 +100,7 @@
         <span class="pill" id="summary"></span>
       </div>
       <p class="muted" id="doc-name"></p>
+      <p class="note hidden" id="result-note"></p>
       <table class="fields">
         <thead><tr>
           <th data-i18n="colField">Champ</th>

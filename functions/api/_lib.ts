@@ -108,37 +108,53 @@ export async function readSessionId(env: Env, request: Request): Promise<string 
 export interface User {
   id: string
   email: string
-  runs_allowed: number
-  runs_used: number
   is_admin: boolean
+  upload_access: boolean
+  daily_limit: number
+  access_requested_at: number | null
 }
 
 export async function getUser(env: Env, request: Request): Promise<User | null> {
   const sessionId = await readSessionId(env, request)
   if (!sessionId) return null
   const row = await env.DB.prepare(
-    `SELECT s.expires_at, s.revoked_at, u.id, u.email, u.runs_allowed, u.runs_used, u.is_admin
+    `SELECT s.expires_at, s.revoked_at, u.id, u.email, u.is_admin, u.upload_access, u.daily_limit, u.access_requested_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
-  ).bind(sessionId).first<{ expires_at: number; revoked_at: number | null; id: string; email: string; runs_allowed: number; runs_used: number; is_admin: number }>()
+  ).bind(sessionId).first<{ expires_at: number; revoked_at: number | null; id: string; email: string; is_admin: number; upload_access: number; daily_limit: number; access_requested_at: number | null }>()
   if (!row || row.revoked_at || row.expires_at < nowS()) return null
   const isAdmin = !!row.is_admin || (!!env.ADMIN_EMAIL && normalizeEmail(env.ADMIN_EMAIL) === row.email)
-  return { id: row.id, email: row.email, runs_allowed: row.runs_allowed, runs_used: row.runs_used, is_admin: isAdmin }
+  return {
+    id: row.id, email: row.email, is_admin: isAdmin,
+    upload_access: isAdmin || !!row.upload_access, daily_limit: row.daily_limit,
+    access_requested_at: row.access_requested_at,
+  }
 }
 
-export async function sendLoginCode(env: Env, email: string, code: string): Promise<void> {
+/** Runs by this user in the last 24 hours (own PDFs only; the sample is never counted). */
+export async function runsLast24h(env: Env, userId: string): Promise<number> {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND created_at > ?')
+    .bind(userId, nowS() - 86400).first<{ n: number }>()
+  return r?.n ?? 0
+}
+
+/** Send a plain-text email through Resend. Without RESEND_API_KEY (dev) it is logged instead. */
+export async function sendEmail(env: Env, to: string, subject: string, text: string): Promise<void> {
   if (!env.RESEND_API_KEY) {
-    console.log(`[auth] (dev, no RESEND_API_KEY) login code for ${email}: ${code}`)
+    console.log(`[email] (dev) to ${to}: ${subject}\n${text}`)
     return
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      from: env.AUTH_EMAIL_FROM || 'Arthur Van de Velde <login@sunsetatlas.ch>',
-      to: [email],
-      subject: `Votre code de connexion : ${code}`,
-      text: `Votre code de connexion à la démo d'analyse de contrats est ${code}\n\nIl expire dans 10 minutes. Si vous n'avez rien demandé, ignorez cet e-mail.\n\nYour login code for the contract analysis demo is ${code}. It expires in 10 minutes.`,
-    }),
+    body: JSON.stringify({ from: env.AUTH_EMAIL_FROM || 'Arthur Van de Velde <login@sunsetatlas.ch>', to: [to], subject, text }),
   })
   if (!res.ok) throw new Error(`Resend send failed: ${res.status} ${await res.text().catch(() => '')}`)
+}
+
+export async function sendLoginCode(env: Env, email: string, code: string): Promise<void> {
+  if (!env.RESEND_API_KEY) console.log(`[auth] (dev) login code for ${email}: ${code}`)
+  await sendEmail(env, email, `Votre code de connexion : ${code}`,
+    `Votre code de connexion à la démo d'analyse de contrats est ${code}\n\nIl expire dans 10 minutes. ` +
+    `Si vous n'avez rien demandé, ignorez cet e-mail.\n\nYour login code for the contract analysis demo is ${code}. ` +
+    `It expires in 10 minutes.`)
 }
